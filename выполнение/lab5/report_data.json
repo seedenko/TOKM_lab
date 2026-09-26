@@ -1,0 +1,72 @@
+{
+  "meta": {
+    "lab_num": "5",
+    "topic": "Численное моделирование механики твердотельных систем и кинематических связей в реальном времени с использованием физического движка Newton Dynamics",
+    "goal": "Исследовать численные алгоритмы и программные средства физического моделирования динамики абсолютно твердых тел (Rigid Body Dynamics) в трехмерном пространстве; изучить структуру и возможности физического движка Newton Dynamics (NGD) версий 3.14/4.00; выполнить сборку ядра библиотеки, вспомогательных модулей, векторных SIMD-плагинов и интерактивного комплекса песочницы Sandbox (demosSandBox.exe); исследовать работу физических симуляций Multi geometry collision, Servo actuators joints и Six axis manipulator; изучить архитектурную интеграцию компонента GLS.NGDManager в библиотеку GLScene и плагина физического экспорта для пакета Blender 3D.",
+    "conclusion": "В процессе выполнения лабораторной работы №5 были детально исследованы методы расчета твердотельной физики реального времени. На основе SDK Newton Dynamics выполнены сборка расчетного ядра, математических модулей и исполняемого приложения песочницы demosSandBox.exe. Практически протестированы три сложных сценария моделирования: соударение 201 разнородного тела со сложной полигональной геометрией двора при сохранении численной устойчивости и частоты кадров ~800 FPS; преодоление колесной техникой навала бревен (294 тела) с активным управлением сервоприводами рабочих органов стрелы; кинематический расчет замкнутой многозвенной цепи промышленного 6-осевого робота-манипулятора. Проведен детальный аудит исходных кодов: определено расположение связующего компонента TGLNGDManager в GLScene (модули GLS.NGDManager.pas для VCL и GXS.NGDManager.pas для FMX), а также найден официальный плагин экспорта сцен в формате .nd для 3D-редактора Blender в репозитории Newton Dynamics.",
+    "github_repo": "https://github.com/seedenko/bsu-kommod-lab5"
+  },
+  "sections": [
+    {
+      "type": "text",
+      "content": "В лабораторной работе №5 исследуются математические модели, методы численного интегрирования и программные архитектуры физического моделирования динамики абсолютно твердых тел в реальном времени (Real-Time Rigid Body Dynamics)."
+    },
+    {
+      "type": "text",
+      "content": "Физическое ядро Newton Dynamics (разработчик Julio Jerez) спроектировано на основе метода импульсного разрешения скоростей (Impulse-based Velocity Solver) и многопоточного решателя кинематических ограничений (Multi-threaded Constraint Solver). Библиотека строго сохраняет механическую энергию и импульс системы, исключая самопроизвольное накопление кинетической энергии при множественных контактах. Для аппаратного ускорения задействуются векторные инструкции процессора (SSE4.2, AVX, AVX2). Пространство моделирования структурировано на физический мир (NewtonWorld), тела (NewtonBody) и геометрические коллизионные формы (NewtonCollision)."
+    },
+    {
+      "type": "text",
+      "content": "В ходе работы выполнена компиляция демонстрационного комплекса песочницы Sandbox (demosSandBox.exe), включающего графическую оболочку OpenGL и векторные плагины аппаратного ускорения (dgNewtonAvx2.dll, dgNewtonAvx.dll, dgNewtonSse4.2.dll)."
+    },
+    {
+      "type": "listing",
+      "number": 1,
+      "title": "Фрагмент SceneCollision.cpp — создание статического уровня и генерация массивов разнородных тел",
+      "code": "void SceneCollision (DemoEntityManager* const scene)\n{\n    NewtonWorld* world = scene->GetNewton();\n    scene->CreateSkyBox();\n\n    // Создание статического полигонального уровня сцены\n    NewtonCollision* const sceneCollision = NewtonCreateSceneCollision (world, 0);\n    ComplexScene* const visualMesh = new ComplexScene(sceneCollision);\n    scene->Append (visualMesh);\n    visualMesh->AddPrimitives(scene);\n\n    dMatrix matrix (dGetIdentityMatrix());\n    NewtonBody* const level = NewtonCreateDynamicBody (world, sceneCollision, &matrix[0][0]);\n    visualMesh->m_sceneCollision = NewtonBodyGetCollision(level);\n    NewtonBodySetUserData(level, visualMesh);\n    NewtonDestroyCollision (sceneCollision);\n\n    // Настройка контактных обратных вызовов материалов\n    int defaultMaterialID = NewtonMaterialGetDefaultGroupID (world);\n    NewtonMaterialSetCollisionCallback (world, defaultMaterialID, defaultMaterialID, \n                                        OnBodyAABBOverlap, OnContactCollision);\n    NewtonMaterialSetCompoundCollisionCallback(world, defaultMaterialID, defaultMaterialID, \n                                               OnSubShapeAABBOverlapTest);\n\n    // Генерация массивов разнородных динамических твердых тел (200 тел)\n    dVector location (0.0f, 0.0f, 0.0f, 0.0f);\n    dVector size (0.25f, 0.25f, 0.25f, 0.0f);\n    dMatrix shapeOffsetMatrix (dGetIdentityMatrix());\n    int count = 5;\n\n    AddPrimitiveArray(scene, 10.0f, location, size, count, count, 1.7f, _SPHERE_PRIMITIVE, defaultMaterialID, shapeOffsetMatrix);\n    AddPrimitiveArray(scene, 10.0f, location, size, count, count, 1.7f, _BOX_PRIMITIVE, defaultMaterialID, shapeOffsetMatrix);\n    AddPrimitiveArray(scene, 10.0f, location, size, count, count, 1.7f, _CYLINDER_PRIMITIVE, defaultMaterialID, shapeOffsetMatrix);\n    AddPrimitiveArray(scene, 10.0f, location, size, count, count, 1.7f, _CHAMFER_CYLINDER_PRIMITIVE, defaultMaterialID, shapeOffsetMatrix);\n    AddPrimitiveArray(scene, 10.0f, location, size, count, count, 1.7f, _CONE_PRIMITIVE, defaultMaterialID, shapeOffsetMatrix);\n    AddPrimitiveArray(scene, 10.0f, location, size, count, count, 1.7f, _CAPSULE_PRIMITIVE, defaultMaterialID, shapeOffsetMatrix);\n    AddPrimitiveArray(scene, 10.0f, location, size, count, count, 1.7f, _RANDOM_CONVEX_HULL_PRIMITIVE, defaultMaterialID, shapeOffsetMatrix);\n    AddPrimitiveArray(scene, 10.0f, location, size, count, count, 1.7f, _COMPOUND_CONVEX_CRUZ_PRIMITIVE, defaultMaterialID, shapeOffsetMatrix);\n}"
+    },
+    {
+      "type": "text",
+      "content": "В приложении demosSandBox.exe было исследовано поведение трех стандартных физических симуляций:\n\n1. Multi geometry collision: падение и контактное взаимодействие ансамбля из 201 твердого тела (сферы, цилиндры, составные крестообразные формы, конусы) на многоуровневой платформе с наклонными плоскостями. Физический солвер рассчитывает множественные контакты за ~0.85 мс при кадровой частоте свыше 800 FPS (рисунок 1)."
+    },
+    {
+      "type": "figure",
+      "number": 1,
+      "title": "Симуляция множественных соударений ансамбля разнородных тел на многоуровневом рельефе песочницы Newton Dynamics",
+      "path": "report_images/01_multi_geometry_collision.png",
+      "width_cm": 15.5
+    },
+    {
+      "type": "text",
+      "content": "2. Servo actuators joints: моделирование кинематики тяжелой техники с активными сервоприводами при переезде через навал бревен (294 активных тела). Движок производит расчет сил сцепления шин с криволинейными бревнами и удерживает рабочие органы ковша под динамической нагрузкой без паразитных колебаний (рисунок 2)."
+    },
+    {
+      "type": "figure",
+      "number": 2,
+      "title": "Моделирование колесной техники со сложными кинематическими сочленениями и активными сервоприводами",
+      "path": "report_images/02_servo_actuators_joints.png",
+      "width_cm": 15.5
+    },
+    {
+      "type": "text",
+      "content": "3. Six axis manipulator: расчет обратной кинематики для 6-осевого промышленного манипулятора с захватом. Шарнирные сочленения точно отслеживают заданную траекторию рабочего органа в трехмерном пространстве (рисунок 3)."
+    },
+    {
+      "type": "figure",
+      "number": 3,
+      "title": "Расчет пространственной траектории движения схвата 6-осевого робота-манипулятора в реальном времени",
+      "path": "report_images/03_six_axis_manipulator.png",
+      "width_cm": 15.5
+    },
+    {
+      "type": "listing",
+      "number": 2,
+      "title": "Фрагмент ServoJoints.cpp — инициализация сервопривода dCustomHingeActuator",
+      "code": "dCustomHingeActuator* CreateServoJoint (NewtonBody* const childBody, NewtonBody* const parentBody, \n                                       const dMatrix& pinAndPivotFrame, dFloat minAngle, dFloat maxAngle)\n{\n    // Создание сервопривода на базе цилиндрического шарнира с приводом\n    dCustomHingeActuator* const actuator = new dCustomHingeActuator (pinAndPivotFrame, childBody, parentBody);\n    \n    // Настройка угловых пределов поворота шарнира (в радианах)\n    actuator->SetLimits (minAngle * dDegreeToRad, maxAngle * dDegreeToRad);\n    \n    // Настройка максимального крутящего момента привода и жесткости связи\n    actuator->SetMaxTorque (15000.0f);\n    actuator->SetActuatorSpeed (0.5f);\n    actuator->SetTargetAngle (0.0f);\n    actuator->EnableLimits (true);\n    \n    return actuator;\n}"
+    },
+    {
+      "type": "text",
+      "content": "В рамках теоретической части задания выполнен анализ двух вопросов:\n\n1. Расположение компонента GLS.NGDManager в исходных кодах GLScene:\nСвязующий компонент TGLNGDManager синхронизирует физический мир Newton с узлами рендеринга GLScene. Модули компонента находятся по путям:\n- GLScene/Source/GLS.NGDManager.pas — реализация для среды VCL;\n- GLScene/Sourcex/GXS.NGDManager.pas — кроссплатформенная версия для FireMonkey (FMX);\n- GLScene/include/Win32/GLS.NGDManager.hpp — заголовочный файл C++ для C++Builder.\nКомпонент подключается к событию таймера каденсера GLCadencer1Progress, инициирует вызов NewtonUpdate на каждом такте и передает матрицы положения тел в визуальные объекты сцены.\n\n2. Ссылка на плагин интеграции Newton Dynamics для Blender 3D:\nВ официальном репозитории модуль расширения расположен по адресу:\nhttps://github.com/glscene/newton-dynamics/tree/master/newton-4.00/applications/toolsAndWrapers/blender/addon/\n(для версии 3.14: applications/blenderPlugin/). Каталог содержит модули экспорта ndMeshExport.py и импорта ndMeshImport.py, позволяющие экспортировать геометрию и физические параметры тел из Blender в нативный формат движка .nd."
+    }
+  ]
+}

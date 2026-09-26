@@ -1,0 +1,1 @@
+d:\ForWorkStudy\Projects\bsu\sidenko\выполнение\lab5\newton-dynamics\newton-3.14\sdk\thirdParty\glfw\vs2015\x64\glfw\release\glfw.lib

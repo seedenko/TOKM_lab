@@ -1,0 +1,14 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Project>
+  <ProjectOutputs>
+    <ProjectOutput>
+      <FullPath>d:\ForWorkStudy\Projects\bsu\sidenko\выполнение\lab5\newton-dynamics\newton-3.14\sdk\projects\visualStudio_2015_static_mt\x64\dProfiler\Release\dProfiler.dll</FullPath>
+    </ProjectOutput>
+    <ProjectOutput>
+      <FullPath>d:\ForWorkStudy\Projects\bsu\sidenko\выполнение\lab5\newton-dynamics\newton-3.14\sdk\projects\visualStudio_2015_static_mt\x64\dgNewtonSse4.2\Release\dgNewtonSse4.2.dll</FullPath>
+    </ProjectOutput>
+  </ProjectOutputs>
+  <ContentFiles />
+  <SatelliteDlls />
+  <NonRecipeFileRefs />
+</Project>
